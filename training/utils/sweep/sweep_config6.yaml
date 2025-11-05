@@ -1,0 +1,69 @@
+project: "sleepModel_sweep_bayes_batch"
+program: tuning.py
+method: bayes
+metric:
+  goal: minimize
+  name: val_loss
+
+
+parameters:
+  # # 新增：batch_size 调优（2的指数，适配GPU内存特性）
+  # data_loader:
+  #   parameters:
+  #     batch_size:
+  #       values: [128]  # 2的7/8/9次方，兼顾显存与并行效率
+  #       distribution: categorical
+
+  # 模型参数：聚焦hidden_dim（前期实验显示对性能影响显著）
+#  arch:
+#    parameters:
+#      args:
+#        parameters:
+#          hidden_dim:
+#            max: 224  # 缩小上限，避免过拟合（前期176表现差于92）
+#            min: 64
+#            distribution: int_uniform  # 64-224更聚焦中等复杂度模型
+
+  # 优化器参数：精简低影响参数，强化核心
+  optimizer:
+    parameters:
+      type:
+        values: [AdamW]  # 前期实验AdamW整体优于Adam，暂固定以减少搜索空间
+      args:
+        parameters:
+          # lr：原最优0.001，小范围微调（避免震荡/收敛慢）
+          lr:
+            min: 0.0008    # 比原最优低20%，保留收敛稳定性
+            max: 0.0012    # 比原最优高20%，探索更快收敛可能
+            distribution: uniform  # 小范围线性搜索更精准
+          # weight_decay：原最优0.012，小范围微调（平衡正则强度）
+          weight_decay:
+            min: 0.01      # 比原最优低17%，减弱正则（防欠拟合）
+            max: 0.014     # 比原最优高17%，增强正则（防过拟合）
+            distribution: uniform
+
+  # 学习率调度器：强化ReduceLROnPlateau细节，精简其他类型
+  lr_scheduler:
+    parameters:
+      type:
+        values: [ReduceLROnPlateau]  # 前期表现最优的两种
+        distribution: categorical
+      args:
+        parameters:
+          # ReduceLROnPlateau 核心参数（前期重要性最高）
+          mode:
+            values: ['min']  # 监控f1_score最大值
+            distribution: categorical
+          # factor：原最优0.3，小范围扩展（探索衰减强度）
+          factor:
+            min: 0.3      # 比原最优稍激进，加速衰减（应对停滞）
+            max: 0.3       # 比原最优稍温和，保留学习空间
+            distribution: uniform
+          # patience：原最优5，增加3作为选项（平衡灵敏度）
+          patience:
+            values: [ 5 ]  # 3轮更灵敏，5轮更稳定
+            distribution: categorical
+          # threshold：原最优0.001，包含原值（过滤噪声）
+          threshold:
+            values: [ 1e-3 ]  # 5e-4更敏感，1e-3更稳健
+            distribution: categorical

@@ -1,0 +1,82 @@
+project: "sleepModel_sweep_bayes_batch"
+program: tuning.py
+method: bayes
+early_terminate:
+  type: hyperband
+  min_iter: 10
+  eta: 3
+metric:
+  goal: minimize
+  name: val_loss
+
+
+parameters:
+  # 新增：batch_size 调优（2的指数，适配GPU内存特性）
+  data_loader:
+    parameters:
+      batch_size:
+        values: [64,128, 256, 512]  # 2的7/8/9次方，兼顾显存与并行效率
+        distribution: categorical
+
+  # 模型参数：聚焦hidden_dim（前期实验显示对性能影响显著）
+#  arch:
+#    parameters:
+#      args:
+#        parameters:
+#          hidden_dim:
+#            max: 224  # 缩小上限，避免过拟合（前期176表现差于92）
+#            min: 64
+#            distribution: int_uniform  # 64-224更聚焦中等复杂度模型
+
+  # 优化器参数：精简低影响参数，强化核心
+  optimizer:
+    parameters:
+      type:
+        values: [AdamW]  # 前期实验AdamW整体优于Adam，暂固定以减少搜索空间
+      args:
+        parameters:
+          lr:
+            min: 0.0008  # 收窄范围，前期最优在~0.001附近
+            max: 0.0015
+            distribution: log_uniform
+          weight_decay:
+            max: 0.02  # 收窄范围，前期0.014最优
+            min: 0.005
+            distribution: uniform
+          betas:
+            values: [[0.9, 0.999], [0.95, 0.999]]  # 保留表现较好的组合
+            distribution: categorical
+          eps:
+            values: [1e-8, 1e-7]  # 精简低影响参数，保留常用值
+            distribution: categorical
+
+  # 学习率调度器：强化ReduceLROnPlateau细节，精简其他类型
+  lr_scheduler:
+    parameters:
+      type:
+        values: [ReduceLROnPlateau, CosineAnnealingWarmRestarts]  # 前期表现最优的两种
+        distribution: categorical
+      args:
+        parameters:
+          # ReduceLROnPlateau 核心参数（前期重要性最高）
+          factor:
+            max: 0.4  # 收窄范围，前期0.256最优
+            min: 0.2
+            distribution: uniform
+          patience:
+            values: [5, 7]  # 前期5和7均有效，聚焦验证
+            distribution: categorical
+          threshold:
+            values: [0.0001, 0.001]  # 保留两种阈值对比
+            distribution: categorical
+
+          # CosineAnnealingWarmRestarts 参数（辅助探索）
+          T_0:
+            values: [20, 30]  # 前期20表现较好
+            distribution: categorical
+          T_mult:
+            values: [2]  # 前期T_mult=2优于1，暂固定
+            distribution: categorical
+          eta_min:
+            values: [1e-6]  # 固定最小学习率，减少维度
+            distribution: categorical

@@ -1,0 +1,11 @@
+# PyTorch 核心（已确认可安装） linux window删除以下部分 使用conda安装
+torch==1.10.2+cu111
+torchvision==0.11.3+cu111
+
+# 关键修改：numpy 降至 1.24.4（Python 3.8 最高兼容版，且支持其他依赖）
+numpy
+pyyaml
+tqdm
+wandb
+scikit-learn
+pandas

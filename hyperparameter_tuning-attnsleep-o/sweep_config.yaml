@@ -1,0 +1,29 @@
+project: "sleepModel_sweep_bayes_ir"
+program: tuning.py
+method: bayes
+metric:
+  goal: maximize  # 目标：最大化平均准确率
+  name: final/mean_accuracy
+
+
+parameters:
+
+  # 优化器参数：精简低影响参数，强化核心
+  optimizer:
+    parameters:
+      type:
+        values: [AdamW]  # 前期实验AdamW整体优于Adam，暂固定以减少搜索空间
+      args:
+        parameters:
+          # 学习率：保持原范围，log_uniform_values确保在原始区间内采样
+          lr:
+            distribution: log_uniform_values
+            min: 0.001
+            max: 0.002
+
+          # 权重衰减：扩大搜索范围（0.005~0.02），覆盖更弱/更强的正则化
+          weight_decay:
+            distribution: log_uniform_values  # 正则化参数对比例敏感，适合对数分布
+            min: 0.005    # 比原0.012低约58%，减弱正则（探索欠拟合风险）
+            max: 0.02     # 比原0.012高约67%，增强正则（探索过拟合抑制）
+

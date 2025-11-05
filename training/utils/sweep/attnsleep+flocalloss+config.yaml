@@ -1,0 +1,55 @@
+wandb:
+  project: attenSleep
+  entity: null
+  notes: "attenSleep 模型 使用AdamW优化器+Focalloss gamma=0 相当于WLoss"
+  tags: ["sleep-staging", "base-model"]
+  mode: online
+
+n_gpu: -1
+
+arch:
+  type: AttnSleep
+  args:
+    # AttnSleep模型超参数配置
+    N: 2            # TCE克隆的数量
+    d_model: 80     # 模型维度，SHHS数据集建议设为100
+    d_ff: 120       # 前馈网络维度
+    h: 5            # 注意力头数量
+    dropout: 0.1    # 丢弃率
+    num_classes: 5  # 类别数量
+    afr_reduced_cnn_size: 30  # CNN输出特征的大小
+    mrcnn_type: 'MRCNN'  # MRCNN类型，可选'MRCNN'或'MRCNN_SHHS'
+
+data_loader:
+  batch_size: 128  # 调优
+  num_folds: 20
+  data_dir: ./dataset/sleep-edf-20
+  max_files: -1
+  add_random: True
+  n_memory: true
+
+optimizer:
+  type: AdamW
+  args:
+    lr: 0.0016639346346542408  # 调优
+    weight_decay: 0.01192258017263706  # 调优
+
+lr_scheduler:
+  type: ReduceLROnPlateau
+  args:
+    mode: 'max'  # 调优 min
+    factor: 0.3    # 调优
+    patience: 5  # 调优
+    threshold: 0.001  # 调优
+
+loss: FocalLoss
+loss_args:
+  alpha: 'auto'  # 自动基于训练集计算类别权重，对应FocalLoss的alpha参数
+  gamma: 0.06  # 聚焦参数，控制难易样本的权重调整程度
+  mu: [0.3, 0.4, 0.3, 0.2, 0.3]  # 权重调整系数，对应W, N1, N2, N3, REM类别的权重调整
+
+trainer:
+  epochs: 100
+  early_stop: 20
+  use_amp: true
+  save_best_model: True

@@ -1,0 +1,169 @@
+project: "sleepModel_sweep_bayes"  # 指定项目名
+program: tuning.py
+method: bayes  # 贝叶斯调优
+early_terminate:
+  type: hyperband
+  min_iter: 5
+  eta: 3
+metric:
+  goal: maximize
+  name: final/mean_f1
+
+parameters:
+  # 模型参数
+  arch:
+    parameters:  # 增加嵌套的parameters
+      args:
+        parameters:  # 增加嵌套的parameters
+          hidden_dim:
+            max: 256
+            min: 32
+            distribution: int_uniform
+
+
+  # 数据加载器参数
+  data_loader:
+    parameters:  # 增加嵌套的parameters
+      batch_size:
+        values: [64, 128, 256, 512]
+        distribution: categorical
+      shuffle:
+        value: true
+      pin_memory:
+        value: true
+
+  # 优化器参数
+  optimizer:
+    parameters:  # 增加嵌套的parameters
+      type:
+        values:  [AdamW, Adam, SGD, RMSprop, Adamax]
+        distribution: categorical
+      args:
+        parameters:  # 增加嵌套的parameters
+          # 通用参数
+          lr:
+            min: 0.0005
+            max: 0.002
+            distribution: log_uniform  # 更适合学习率的非线性特性
+          weight_decay:
+            max: 0.03
+            min: 0.0001
+            distribution: uniform
+
+          # SGD特有参数
+          momentum:
+            max: 0.99
+            min: 0.8
+            distribution: uniform
+          nesterov:
+            values: [true, false]
+            distribution: categorical
+
+          # Adam系列特有参数
+          betas:
+            values: [[0.9, 0.999], [0.95, 0.999], [0.8, 0.99], [0.98, 0.999]]
+            distribution: categorical
+          eps:
+            values: [1e-9, 1e-8, 1e-7, 1e-6]
+            distribution: categorical
+          amsgrad:
+            values: [true, false]
+            distribution: categorical
+
+          # RMSprop特有参数
+          alpha:
+            max: 0.99
+            min: 0.9
+            distribution: uniform
+          centered:
+            values: [true, false]
+            distribution: categorical
+
+
+
+  # 学习率调度器参数
+  lr_scheduler:
+    parameters:  # 增加嵌套的parameters
+      type:
+        values: [CosineAnnealingLR, CosineAnnealingWarmRestarts, ReduceLROnPlateau, OneCycleLR, MultiStepLR, StepLR]
+        distribution: categorical
+      args:
+        parameters:  # 增加嵌套的parameters
+          # CosineAnnealingLR 参数
+          T_max:
+            values: [10, 30, 50, 100]
+            distribution: categorical
+          eta_min:
+            values: [1e-6, 1e-5, 1e-4]
+            distribution: categorical
+
+          # CosineAnnealingWarmRestarts 参数
+          T_0:
+            values: [10, 20, 30]
+            distribution: categorical
+          T_mult:
+            values: [1, 2]
+            distribution: categorical
+
+          # ReduceLROnPlateau 参数
+          mode:
+            value: 'max'
+          factor:
+            max: 0.5
+            min: 0.1
+            distribution: uniform
+          patience:
+            values: [3, 5, 7]
+            distribution: categorical
+          threshold:
+            values: [0.0001, 0.001]
+            distribution: categorical
+
+          # OneCycleLR 参数
+          max_lr:
+            max: 0.01
+            min: 0.001
+            distribution: uniform
+          pct_start:
+            max: 0.3
+            min: 0.1
+            distribution: uniform
+
+          # MultiStepLR 参数
+          milestones:
+            values: [[15, 40, 60], [20, 50, 70], [30, 60, 80]]  # 最大节点80 ≤ 最小epochs=80
+            distribution: categorical
+          gamma:
+            values: [0.5, 0.1, 0.01]
+            distribution: categorical
+
+          # ExponentialLR 参数
+          exp_gamma:
+            max: 0.99
+            min: 0.9
+            distribution: uniform
+
+          # StepLR 参数
+          step_size:
+            values: [10, 20, 30]
+            distribution: categorical
+          step_gamma:
+            values: [0.5, 0.1]
+            distribution: categorical
+
+
+  # 训练器参数
+  trainer:
+    parameters:  # 增加嵌套的parameters
+      epochs:
+        values: [50, 80, 100, 150]
+        distribution: categorical
+      early_stop:
+        values: [5, 10, 15, 20, 25]
+        distribution: categorical
+      use_amp:
+        values: [true, false]
+        distribution: categorical
+      gradient_accumulation_steps:
+        values: [1, 2, 4]
+        distribution: categorical

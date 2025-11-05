@@ -1,0 +1,16 @@
+project: "attenSleep_sweep_bayes_FLoss"
+program: tuning.py
+method: bayes
+metric:
+  goal: maximize  # 目标：最大化平均准确率
+  name: final/mean_accuracy
+
+
+parameters:
+ # 3. FocalLoss核心参数（最关键，优先调优）
+  loss_args:
+    parameters:
+      gamma:  # 难分样本聚焦系数
+        min: 0.0
+        max: 1.2
+        distribution: uniform  # 均匀覆盖无聚焦到强聚焦

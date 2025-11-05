@@ -1,0 +1,68 @@
+project: "sleepModel_sweep_bayes_batch"
+program: tuning.py
+method: bayes
+early_terminate:
+  type: hyperband
+  min_iter: 8
+  eta: 3
+metric:
+  goal: minimize
+  name: val_loss
+
+
+parameters:
+  # 新增：batch_size 调优（2的指数，适配GPU内存特性）
+  data_loader:
+    parameters:
+      batch_size:
+        values: [64,128, 256]  # 2的7/8/9次方，兼顾显存与并行效率
+        distribution: categorical
+
+  # 模型参数：聚焦hidden_dim（前期实验显示对性能影响显著）
+#  arch:
+#    parameters:
+#      args:
+#        parameters:
+#          hidden_dim:
+#            max: 224  # 缩小上限，避免过拟合（前期176表现差于92）
+#            min: 64
+#            distribution: int_uniform  # 64-224更聚焦中等复杂度模型
+
+  # 优化器参数：精简低影响参数，强化核心
+  optimizer:
+    parameters:
+      type:
+        values: [AdamW]  # 前期实验AdamW整体优于Adam，暂固定以减少搜索空间
+      args:
+        parameters:
+          lr:
+            min: 0.00005  # 5e-5（避免过小导致收敛过慢）
+            max: 0.001    # 1e-3（避免过大导致训练震荡）
+            distribution: log_uniform    # 小范围用log分布更均匀覆盖敏感区间
+          weight_decay:
+            min: 0.00001  # 1e-5（弱正则）
+            max: 0.001    # 1e-3（强正则，避免过大导致欠拟合）
+            distribution: uniform
+
+  # 学习率调度器：强化ReduceLROnPlateau细节，精简其他类型
+  lr_scheduler:
+    parameters:
+      type:
+        values: [ReduceLROnPlateau]  # 前期表现最优的两种
+        distribution: categorical
+      args:
+        parameters:
+          # ReduceLROnPlateau 核心参数（前期重要性最高）
+          mode:
+            values: ['max', 'min']  # 监控f1_score最大值
+            distribution: categorical
+          factor:
+            min: 0.1  # 收窄范围，聚焦更温和的学习率衰减
+            max: 0.5
+            distribution: uniform
+          patience:
+            values: [3, 5, 7, 10]  # 缩短耐心值，单通道收敛更快
+            distribution: categorical
+          threshold:
+            values: [1e-4, 5e-4, 1e-3]  # 小阈值（1e-4）：对指标敏感（适合稳定任务）；大阈值（1e-3）：过滤微小波动（适合噪声数据）
+            distribution: categorical
